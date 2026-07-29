@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gputune"
+version = "0.1.0"
+description = "Generic GPU hyperparameter tuning framework — auto-adapts to single/multi-GPU, wraps any CLI training script, driven by natural language via an LLM."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "gputune" }]
+keywords = ["hyperparameter", "tuning", "gpu", "sweep", "bayesian", "optuna"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+dependencies = [
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+bayesian = ["optuna>=3.0"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+gputune = "gputune.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+gputune = ["templates/*.yaml", "templates/*.py"]

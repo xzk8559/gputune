@@ -1,0 +1,90 @@
+# Example sweep.yaml for the LSTM multi-bridge tuning task.
+#
+# This reproduces the configuration used in the original 100-experiment
+# campaign (lstm_multi_bridge_3span_tuning). It demonstrates all major
+# features: YAML-declared search space, staged sampling, auto GPU detection,
+# and config-driven metric extraction.
+#
+# Usage:
+#   cd examples/lstm_bridge
+#   gputune sweep -c sweep.yaml
+#   gputune status -c sweep.yaml
+#   gputune report -c sweep.yaml
+
+task:
+  command: "python run.py"
+  done_marker: "evaluation_best_symmetry.json"
+  experiment_id_arg: "--run_name"
+  gpu_env: "CUDA_VISIBLE_DEVICES"
+  run_dir: "runs/{exp_id}"
+  workdir: "/root/shared-nvme/experiments/lstm_multi_bridge_3span_bear"
+  extra_args:
+    - "--no-save_eval_checkpoints"
+    - "--no-save_tta_arrays"
+
+metrics:
+  # Primary ranking metric: symmetry-TTA mean correlation (higher = better).
+  # Dotted path into the done-marker JSON: mean.rec_r
+  primary:
+    path: "mean.rec_r"
+    direction: max
+  # Secondary (tiebreaker): residual MAE in mm (lower = better).
+  secondary:
+    - path: "mean.residual_mae_mm"
+      direction: min
+
+sampler:
+  strategy: staged
+  base:
+    epochs: 200
+    batch_size: 64
+    width: 256
+    layers: 3
+    emb_dim: 256
+    lr: 1.2e-3
+    min_lr_ratio: 0.1
+    weight_decay: 1.0e-4
+    grad_clip: 1.0
+    ema: true
+    ema_decay: 0.999
+    dropout: 0.0
+    corr_w: 0.05
+    peak_w: 0.10
+    diff_w: 0.05
+    residual_w: 1.0
+    tail_slope_w: 0.10
+    hold_reg_weight: 0.1
+    seed: 2022
+  search_space: {}
+  stages:
+    - name: "A"
+      experiments:
+        - overrides: {seed: 2022}
+          note: "baseline reproduction"
+        - overrides: {seed: 1337}
+          note: "seed variance"
+        - overrides: {seed: 7}
+          note: "seed variance"
+        - overrides: {seed: 42}
+          note: "seed variance"
+    - name: "B"
+      experiments:
+        - overrides: {lr: 1.8e-3}
+        - overrides: {grad_clip: 0.5}
+        - overrides: {corr_w: 0.02}
+        - overrides: {residual_w: 2.0}
+        - overrides: {width: 288}
+  # After stages complete, optionally re-run the top-2 configs at 2 extra seeds
+  # for variance confirmation:
+  confirm_top_k: 2
+  confirm_seeds: [1337, 7]
+
+resources:
+  gpus: auto          # auto-detect; or list like [0, 1, 2, 3]
+  slots_per_gpu: auto # probe + estimate; or set explicitly like 2
+  per_job_peak_gb: 1.5  # known from prior probing (skip the probe step)
+  max_runtime_hours: 4.0
+  min_free_gb: 8.0
+  prune_globs: ["*.pt", "*.npz"]
+  poll_interval: 90
+  launch_stagger: 5
